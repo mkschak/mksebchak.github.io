@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#050505">
+    <meta name="description" content="Plateforme Académique Sécurisée V35">
+    <title>OMNIPOTENCE V35 NETWORK</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/lib/webrtc.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/lib/radix.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/lib/radisk.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/lib/store.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/gun/lib/rindexed.js"></script>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&display=swap');
+        
+        :root { --neon: #ccff00; --bg: #050505; --glass: rgba(20, 20, 20, 0.95); }
+        body { background: var(--bg); color: #fff; font-family: 'Outfit', sans-serif; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+        
+        /* FX */
+        .scanlines { position: fixed; inset: 0; background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(0,0,0,0.05) 50%, rgba(0,0,0,0.05)); background-size: 100% 4px; pointer-events: none; z-index: 9998; opacity: 0.3; }
+        .cyber-grid { position: fixed; inset: 0; background-image: linear-gradient(rgba(204, 255, 0, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(204, 255, 0, 0.03) 1px, transparent 1px); background-size: 40px 40px; z-index: -1; animation: gridMove 25s linear infinite; transform: perspective(500px) rotateX(20deg) scale(1.5); opacity: 0.4; }
+        @keyframes gridMove { 0% { background-position: 0 0; } 100% { background-position: 0 600px; } }
+
+        .glass { background: var(--glass); backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5); transition: all 0.2s; }
+        .glass:active { transform: scale(0.98); }
+        
+        /* LAYOUT */
+        .page { height: calc(100vh - 120px); overflow-y: auto; padding: 20px; display: none; padding-bottom: 120px; }
+        .page.active { display: block; animation: fadeUp 0.3s ease-out; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .nav-bar { position: fixed; bottom: 0; width: 100%; max-width: 500px; height: 80px; background: #080808; display: flex; justify-content: space-around; align-items: center; border-top: 1px solid #222; z-index: 100; padding-bottom: 10px; box-shadow: 0 -10px 40px rgba(0,0,0,0.9); }
+        .nav-btn { color: #555; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: 0.2s; padding: 10px; }
+        .nav-btn.active { color: var(--neon); transform: translateY(-5px); text-shadow: 0 0 10px rgba(204,255,0,0.4); }
+        .nav-btn span { font-size: 8px; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
+        .nav-btn i { font-size: 1.2rem; }
+        
+        input, select, textarea { background: #0f0f0f !important; border: 1px solid #2a2a2a !important; color: white !important; padding: 12px; border-radius: 10px; font-size: 11px; outline: none; width: 100%; transition: 0.3s; font-family: 'Outfit', sans-serif; }
+        input:focus, textarea:focus { border-color: var(--neon) !important; background: #161616 !important; }
+
+        /* GAME SPECIFIC */
+        #go-screen { position: absolute; inset: 0; background: rgba(0,0,0,0.95); z-index: 10000; display: none; flex-direction: column; align-items: center; justify-content: center; backdrop-filter: blur(10px); opacity: 0; transition: opacity 0.3s; }
+        #go-screen.show { opacity: 1; }
+        .joy-btn { width: 65px; height: 65px; background: rgba(255,255,255,0.05); border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.2); transition: 0.1s; cursor: pointer; backdrop-filter: blur(4px); box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .joy-btn:active { background: var(--neon); color: black; transform: scale(0.9); border-color: var(--neon); }
+        
+        .d-pad-grid { display: grid !important; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; width: 220px; margin: 0 auto; pointer-events: none; }
+        .d-pad-grid button { pointer-events: auto; }
+        .d-pad-grid #btn-U { grid-column: 2; grid-row: 1; }
+        .d-pad-grid #btn-L { grid-column: 1; grid-row: 2; }
+        .d-pad-grid #btn-D { grid-column: 2; grid-row: 2; }
+        .d-pad-grid #btn-R { grid-column: 3; grid-row: 2; }
+
+        .glow-text { text-shadow: 0 0 10px var(--neon); }
+        .rank-1 { border: 1px solid var(--neon); background: linear-gradient(135deg, rgba(204,255,0,0.1), rgba(0,0,0,0.8)); }
+        .staff-card { position: relative; overflow: hidden; transition: 0.3s; }
+        .staff-card:hover { transform: translateY(-3px); border-color: var(--neon); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        #logo-canvas { width: 200px; height: 40px; }
+        .fade-in-el { animation: fadeIn 0.5s forwards; opacity: 0; }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        /* STATUS INDICATOR */
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #333; box-shadow: 0 0 5px #000; transition: 0.3s; }
+        .status-dot.online { background: #ccff00; box-shadow: 0 0 10px #ccff00; }
+        .status-dot.offline { background: red; box-shadow: 0 0 10px red; }
+    </style>
+</head>
+<body class="flex justify-center bg-[#050505]">
+
+<div class="scanlines"></div>
+<div class="cyber-grid"></div>
+
+<div id="security-modal" class="fixed inset-0 z-[20000] bg-black/90 hidden flex items-center justify-center p-6">
+    <div class="glass w-full max-w-[320px] p-6 rounded-2xl border border-white/10 relative">
+        <h3 id="sec-title" class="text-xl font-black italic text-white mb-1 uppercase text-center">Sécurité</h3>
+        <p id="sec-desc" class="text-[9px] text-gray-500 text-center mb-6 uppercase tracking-widest">Identification Requise</p>
+        <div id="sec-form-std">
+            <input id="sec-input-pwd" type="password" placeholder="Mot de passe" class="mb-4 text-center tracking-widest">
+            <button onclick="submitSecurity()" class="w-full bg-[#ccff00] text-black py-3 rounded-xl font-black uppercase text-xs">Valider</button>
+            <div id="sec-forgot-btn" class="mt-4 text-center hidden"><button onclick="switchSecMode('recover')" class="text-[8px] text-red-400 font-bold uppercase border-b border-red-400/30">MDP Oublié ?</button></div>
+        </div>
+        <div id="sec-form-rec" class="hidden">
+            <input id="sec-input-secret" placeholder="Phrase Secrète" class="mb-2">
+            <input id="sec-input-new-pwd" type="password" placeholder="Nouveau MDP" class="mb-4">
+            <button onclick="submitRecovery()" class="w-full bg-red-500 text-white py-3 rounded-xl font-black uppercase text-xs">Changer MDP</button>
+            <button onclick="switchSecMode('std')" class="w-full mt-2 text-[8px] text-gray-500 uppercase">Annuler</button>
+        </div>
+        <button onclick="closeSecurity()" class="absolute top-3 right-3 text-gray-600 hover:text-white"><i class="fas fa-times"></i></button>
+    </div>
+</div>
+
+<div id="app-container" class="w-full max-w-[500px] h-screen relative border-x border-white/5 shadow-2xl shadow-[#ccff00]/5 overflow-hidden flex flex-col">
+
+    <div id="lightbox" class="fixed inset-0 z-[11000] bg-black/98 hidden flex items-center justify-center p-2 backdrop-blur-xl" onclick="closeZoom()">
+        <img id="lightbox-img" class="max-w-full max-h-[80vh] rounded-xl shadow-[0_0_50px_rgba(204,255,0,0.2)] border border-[#ccff00]/20 object-contain">
+    </div>
+
+    <div id="mod-prof" class="fixed inset-0 z-[9000] bg-black/95 hidden flex flex-col items-center justify-center p-10 backdrop-blur-md">
+        <div class="glass w-full p-6 rounded-2xl border border-white/10 relative">
+            <button onclick="document.getElementById('mod-prof').classList.add('hidden')" class="absolute top-4 right-4 text-white"><i class="fas fa-times"></i></button>
+            <h2 class="text-[#ccff00] font-black text-2xl mb-6 italic text-center">MON PROFIL</h2>
+            <div class="flex flex-col items-center mb-6">
+                <img id="prof-img-preview" src="" class="w-24 h-24 rounded-full border-4 border-[#ccff00] mb-4 object-cover shadow-[0_0_30px_rgba(204,255,0,0.3)]">
+                <label class="bg-white/10 px-4 py-2 rounded-full text-[9px] font-bold uppercase cursor-pointer hover:bg-white/20">
+                    <i class="fas fa-camera mr-2"></i> Changer Photo
+                    <input type="file" id="edit-av-file" class="hidden" accept="image/*" onchange="previewAv(this)">
+                </label>
+            </div>
+            <input id="edit-name" placeholder="Nouveau Pseudo" class="mb-6 text-center">
+            <button onclick="saveProfil()" class="w-full bg-[#ccff00] text-black py-4 rounded-xl font-black uppercase mb-4 shadow-[0_0_20px_#ccff00]">Enregistrer</button>
+            <hr class="border-white/10 my-4">
+            <button id="btn-toggle-role" onclick="toggleRole()" class="w-full py-3 rounded-xl font-bold uppercase text-[10px] border border-white/20 hover:bg-white/10 text-gray-400"></button>
+            
+            <div class="mt-4 pt-4 border-t border-white/5 w-full">
+                <button onclick="forceSync()" class="w-full py-2 bg-blue-900/30 text-blue-400 text-[9px] font-bold uppercase rounded border border-blue-500/30">
+                    <i class="fas fa-sync mr-1"></i> Force Re-Sync
+                </button>
+                <p class="text-[8px] text-gray-600 text-center mt-2">ID: <span id="sys-peer-id">Searching...</span></p>
+            </div>
+        </div>
+    </div>
+
+    <div id="mod-exam-reg" class="fixed inset-0 z-[8500] bg-black/95 hidden flex flex-col justify-center p-8 backdrop-blur-xl">
+        <div class="glass p-6 rounded-2xl border border-[#ccff00]/30 relative">
+            <button onclick="closeExamReg()" class="absolute top-4 right-4 text-gray-500"><i class="fas fa-times"></i></button>
+            <h2 class="text-[#ccff00] font-black text-xl mb-1 italic uppercase">Inscription</h2>
+            <p class="text-[10px] text-gray-400 mb-6 uppercase tracking-widest" id="reg-exam-title">Session</p>
+            <div class="space-y-3 mb-6">
+                <input id="reg-nom" placeholder="Nom de famille *" class="bg-black/50">
+                <input id="reg-prenom" placeholder="Prénoms *" class="bg-black/50">
+                <input id="reg-mat" placeholder="Numéro Matricule (Optionnel)" class="bg-black/50">
+                <textarea id="reg-obj" rows="4" placeholder="Lettre de motivation & Objectifs..." class="bg-black/50 resize-none"></textarea>
+            </div>
+            <button onclick="confirmExamRegistration()" class="w-full bg-[#ccff00] text-black py-4 rounded-xl font-black uppercase mb-2 shadow-[0_0_20px_rgba(204,255,0,0.2)]">Envoyer Dossier</button>
+        </div>
+    </div>
+
+    <div id="mod-dossier-view" class="fixed inset-0 z-[9500] bg-black/98 hidden flex flex-col justify-center p-8">
+        <div class="glass p-6 rounded-2xl border-l-4 border-blue-500 relative">
+            <button onclick="document.getElementById('mod-dossier-view').classList.add('hidden')" class="absolute top-4 right-4 text-white hover:text-red-500"><i class="fas fa-times"></i></button>
+            <h2 class="text-blue-400 font-black text-xl mb-6 italic uppercase">Détail du Candidat</h2>
+            <div class="space-y-4 text-xs">
+                <div><p class="text-gray-500 text-[9px] uppercase font-bold">Candidat</p><p id="view-d-name" class="text-white text-lg font-bold"></p></div>
+                <div><p class="text-gray-500 text-[9px] uppercase font-bold">Matricule</p><p id="view-d-mat" class="text-[#ccff00] font-mono"></p></div>
+                <div><p class="text-gray-500 text-[9px] uppercase font-bold">Motivation / Objectifs</p><p id="view-d-obj" class="text-gray-300 italic bg-white/5 p-3 rounded mt-1 border border-white/10"></p></div>
+                <div><p class="text-gray-500 text-[9px] uppercase font-bold">Pseudo App</p><p id="view-d-user" class="text-gray-400"></p></div>
+            </div>
+        </div>
+    </div>
+
+    <header id="h-bar" class="hidden h-16 flex items-center justify-between px-5 border-b border-white/5 bg-black/80 backdrop-blur-md sticky top-0 z-50 flex-shrink-0">
+        <canvas id="logo-canvas"></canvas>
+        <div class="flex items-center gap-3">
+            <div class="text-right">
+                <p id="h-username" class="text-[10px] font-black text-white uppercase tracking-wider"></p>
+                <div class="flex items-center justify-end gap-1">
+                    <div id="net-stat" class="status-dot offline"></div>
+                    <p id="net-txt" class="text-[8px] text-gray-500 font-bold">INIT...</p>
+                </div>
+            </div>
+            <img id="my-av" onclick="openProfil()" src="" class="w-9 h-9 rounded-full border border-white/10 object-cover cursor-pointer hover:border-[#ccff00] transition">
+        </div>
+    </header>
+
+    <main class="flex-grow relative overflow-hidden">
+        <section id="p-chat" class="page active">
+            <div class="flex gap-3 overflow-x-auto pb-4 no-scrollbar items-center pl-1">
+                <button onclick="openCreateGroup()" class="w-10 h-10 flex-shrink-0 bg-[#ccff00]/10 border border-[#ccff00]/30 rounded-full text-[#ccff00] flex items-center justify-center"><i class="fas fa-plus"></i></button>
+                <div id="grps-list" class="flex gap-2">
+                    <button onclick="swG('Général')" class="h-8 px-4 bg-[#ccff00] text-black rounded-lg text-[10px] font-black uppercase whitespace-nowrap" id="btn-Général">Général</button>
+                </div>
+            </div>
+            <div class="flex justify-between items-center px-2 mb-2">
+                <div class="text-[9px] text-gray-500 uppercase font-bold tracking-widest flex items-center gap-2">
+                    <span id="lock-icon" class="hidden text-red-500 animate-pulse"><i class="fas fa-lock"></i></span>
+                    <span id="current-chan-name">CANAL: GÉNÉRAL</span>
+                </div>
+            </div>
+            <div id="chat-box" class="h-[calc(100vh-250px)] overflow-y-auto space-y-4 mb-4 pr-2 no-scrollbar pb-10 scroll-smooth"></div>
+            <div class="fixed bottom-24 w-[90%] max-w-[460px] flex gap-2 bg-[#0a0a0a] p-2 rounded-2xl border border-white/10 glass items-center z-50">
+                <input type="file" id="chat-file-in" accept="image/*" class="hidden" onchange="sendImg(this)">
+                <button onclick="document.getElementById('chat-file-in').click()" class="text-gray-400 w-8 hover:text-[#ccff00]"><i class="fas fa-camera"></i></button>
+                <button id="rec-btn" onmousedown="startRec(event)" onmouseup="stopRec(event)" ontouchstart="startRec(event)" ontouchend="stopRec(event)" class="text-gray-400 w-8 active:text-red-500"><i class="fas fa-microphone"></i></button>
+                <input id="chat-in" placeholder="Message..." class="flex-1 bg-transparent border-none !p-2 !m-0" onkeydown="if(event.key==='Enter') send()">
+                <button onclick="send()" class="bg-[#ccff00] text-black w-10 h-10 rounded-xl font-bold"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </section>
+
+        <section id="p-exam" class="page">
+            <h2 class="text-[#ccff00] font-black mb-4 uppercase italic flex items-center gap-2"><i class="fas fa-folder-open"></i> Documents partagés</h2>
+            <div id="pdf-list" class="space-y-2 mb-8"></div>
+            <h2 class="text-white font-black mb-4 uppercase italic"><i class="fas fa-calendar-alt text-gray-500"></i> Sessions Examen</h2>
+            <div id="avail-exams-list" class="space-y-3"></div>
+            <div id="section-my-exams" class="mt-8 hidden">
+                <h2 class="text-[#ccff00] font-black mb-4 uppercase italic flex items-center gap-2 text-lg"> Mes Inscriptions</h2>
+                <div id="my-exams-list" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <section id="p-staff" class="page">
+            <h2 class="text-white/40 font-black mb-6 uppercase italic text-2xl text-center">Équipe Académique</h2>
+            <div id="staff-list" class="grid grid-cols-2 gap-4"></div>
+        </section>
+
+        <section id="p-res" class="page">
+            <div class="flex justify-between items-end mb-6 border-b border-white/10 pb-4">
+                <h2 class="text-[#ccff00] font-black uppercase italic text-2xl glow-text">CLASSEMENT</h2>
+                <span class="text-[9px] text-gray-400 uppercase font-bold tracking-widest">Moyennes Générales</span>
+            </div>
+            <div id="ranking-list" class="space-y-3 pb-20"></div>
+        </section>
+
+        <section id="p-adm" class="page">
+            <h2 class="text-red-600 font-black mb-6 italic uppercase text-xl">Admin Control</h2>
+            <div class="space-y-4 pb-20">
+                <div class="glass p-4 rounded-xl border-l-4 border-red-500">
+                    <p class="text-[9px] font-black uppercase mb-4 text-red-500"><i class="fas fa-key mr-1"></i> SÉCURITÉ ADMIN</p>
+                    <input id="ad-new-pwd" type="password" placeholder="Nouveau Mot de Passe" class="mb-2">
+                    <button onclick="changeAdminPwd()" class="w-full bg-red-900/40 text-red-300 py-2 rounded-lg font-black text-[9px] uppercase border border-red-500/30">Mettre à jour le MDP</button>
+                </div>
+                <div class="glass p-4 rounded-xl border-l-4 border-blue-400">
+                    <p class="text-[9px] font-black uppercase mb-4 text-blue-400"><i class="fas fa-folder-open mr-1"></i> ÉTUDE DE DOSSIERS</p>
+                    <select id="ad-reg-select" onchange="loadExamRegistrations()" class="mb-4 text-white bg-[#222]">
+                        <option value="">Choisir une session...</option>
+                    </select>
+                    <div id="ad-reg-list" class="max-h-[300px] overflow-y-auto space-y-2 pr-2">
+                        <p class="text-[9px] text-gray-500 italic text-center">Sélectionnez un examen pour voir les candidats.</p>
+                    </div>
+                </div>
+                <div class="glass p-4 rounded-xl border-l-4 border-purple-500">
+                    <p class="text-[9px] font-black uppercase mb-2 text-purple-400"><i class="fas fa-calendar-plus mr-1"></i> Créer Session Examen</p>
+                    <input id="ad-exm-t" placeholder="Titre (ex: Partiel S1)" class="mb-2">
+                    <input id="ad-exm-s" placeholder="Matière" class="mb-2">
+                    <input id="ad-exm-d" placeholder="Date" class="mb-2">
+                    <button onclick="createExam()" class="w-full bg-purple-600/30 text-purple-300 py-2 rounded-lg font-black text-[9px] uppercase">Lancer Session</button>
+                </div>
+                <div class="glass p-4 rounded-xl border-l-4 border-[#ccff00]">
+                    <p class="text-[9px] font-black uppercase mb-2 text-[#ccff00]">Ajouter Staff</p>
+                    <input id="ad-stf-n" placeholder="Nom Complet" class="mb-2">
+                    <input id="ad-stf-f" placeholder="Fonction" class="mb-2">
+                    <input type="file" id="ad-stf-i" class="mb-2 text-[9px]" accept="image/*">
+                    <button onclick="addStaff()" class="w-full bg-[#ccff00] text-black py-2 rounded-lg font-black text-[9px] uppercase">Ajouter</button>
+                </div>
+                <div class="glass p-4 rounded-xl border-l-4 border-yellow-500">
+                     <p class="text-[9px] font-black uppercase mb-2 text-yellow-400">Attribution Note</p>
+                    <input id="ad-note-matiere" placeholder="Matière" class="mb-2">
+                    <select id="ad-note-user" class="mb-2 text-white bg-[#222]"><option value="">Chargement...</option></select>
+                    <input id="ad-note-val" type="number" placeholder="Note /20" class="mb-2">
+                    <button onclick="publishNote()" class="w-full bg-yellow-500/20 text-yellow-400 py-2 rounded-lg font-black text-[9px] uppercase">Publier</button>
+                </div>
+                <div class="glass p-4 rounded-xl border-l-4 border-cyan-400">
+                    <p class="text-[9px] font-black uppercase mb-2 text-cyan-400">Ressources & Liens</p>
+                    <div class="mb-2 border-b border-white/5 pb-2">
+                        <input id="ad-doc-title" placeholder="Titre Doc" class="mb-1">
+                        <input type="file" id="ad-doc-file" class="mb-1 text-[9px]">
+                        <button onclick="adminUploadDoc()" class="w-full bg-cyan-900/40 text-cyan-300 py-1 rounded text-[8px] uppercase">Upload Fichier</button>
+                    </div>
+                    <div>
+                        <input id="ad-link-title" placeholder="Titre Lien" class="mb-1">
+                        <input id="ad-link-url" placeholder="URL" class="mb-1">
+                        <button onclick="adminAddLink()" class="w-full bg-cyan-900/40 text-cyan-300 py-1 rounded text-[8px] uppercase">Ajouter Lien</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="p-game" class="page">
+            <div id="g-menu" class="space-y-6">
+                <div class="grid grid-cols-4 gap-3">
+                    <div onclick="initG('race')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-car text-red-500 text-xl mb-1"></i><span class="text-[7px] font-bold">RACE</span></div>
+                    <div onclick="initG('run')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-running text-cyan-400 text-xl mb-1"></i><span class="text-[7px] font-bold">RUN</span></div>
+                    <div onclick="initG('flap')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-crow text-[#ccff00] text-xl mb-1"></i><span class="text-[7px] font-bold">FLAP</span></div>
+                    <div onclick="initG('stack')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-layer-group text-purple-500 text-xl mb-1"></i><span class="text-[7px] font-bold">STACK</span></div>
+                    <div onclick="initG('snake')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-dragon text-green-500 text-xl mb-1"></i><span class="text-[7px] font-bold">SNAKE</span></div>
+                    <div onclick="initG('breaker')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-cube text-pink-500 text-xl mb-1"></i><span class="text-[7px] font-bold">BREAK</span></div>
+                    <div onclick="initG('space')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-rocket text-orange-500 text-xl mb-1"></i><span class="text-[7px] font-bold">SPACE</span></div>
+                    <div onclick="initG('quiz')" class="glass p-2 rounded-xl text-center cursor-pointer hover:bg-white/10 flex flex-col items-center"><i class="fas fa-brain text-blue-500 text-xl mb-1"></i><span class="text-[7px] font-bold">QUIZ</span></div>
+                </div>
+                <div class="glass p-4 rounded-2xl border border-white/5">
+                    <h3 class="text-[#ccff00] text-[10px] font-black mb-4 uppercase italic flex items-center gap-2"><i class="fas fa-trophy"></i> Meilleurs Scores (Live)</h3>
+                    <div class="grid grid-cols-2 gap-4 text-[9px]">
+                        <div><p class="text-red-500 font-bold border-b border-white/10 mb-1">Race</p><div id="ld-race"></div></div>
+                        <div><p class="text-cyan-400 font-bold border-b border-white/10 mb-1">Run</p><div id="ld-run"></div></div>
+                        <div><p class="text-[#ccff00] font-bold border-b border-white/10 mb-1">Flap</p><div id="ld-flap"></div></div>
+                        <div><p class="text-purple-500 font-bold border-b border-white/10 mb-1">Stack</p><div id="ld-stack"></div></div>
+                        <div><p class="text-green-500 font-bold border-b border-white/10 mb-1">Snake</p><div id="ld-snake"></div></div>
+                        <div><p class="text-pink-500 font-bold border-b border-white/10 mb-1">Break</p><div id="ld-breaker"></div></div>
+                        <div><p class="text-orange-500 font-bold border-b border-white/10 mb-1">Space</p><div id="ld-space"></div></div>
+                        <div><p class="text-blue-500 font-bold border-b border-white/10 mb-1">Quiz</p><div id="ld-quiz"></div></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="g-arena" class="hidden h-full flex flex-col items-center justify-center w-full relative">
+                <div id="game-ui-overlay" class="absolute top-2 w-full px-4 flex justify-between z-20 pointer-events-none">
+                    <button onclick="exitG()" class="pointer-events-auto w-8 h-8 bg-white/10 rounded-full flex items-center justify-center backdrop-blur text-white shadow shadow-black"><i class="fas fa-times"></i></button>
+                    <div class="text-right"><span class="text-[9px] text-gray-400 uppercase font-bold">Score</span><div id="main-score-disp" class="text-2xl font-black text-[#ccff00]">0</div></div>
+                </div>
+                <canvas id="main-game-canvas" class="w-full h-[60vh] bg-[#080808] border border-white/10 rounded-xl shadow-2xl mb-4"></canvas>
+                <div id="quiz-container" class="hidden w-full h-[60vh] flex flex-col">
+                    <div class="glass p-6 rounded-2xl mb-4 flex-grow flex items-center justify-center text-center"><p id="q-txt" class="text-lg font-bold"></p></div>
+                    <div id="q-opts" class="grid grid-cols-2 gap-2"></div>
+                </div>
+                <div id="ctrl-pad" class="w-full flex justify-between px-8 pb-8">
+                     <button id="btn-L" class="joy-btn joy-pad-lg"><i class="fas fa-arrow-left"></i></button>
+                     <button id="btn-R" class="joy-btn joy-pad-lg"><i class="fas fa-arrow-right"></i></button>
+                     <button id="btn-U" class="joy-btn joy-pad-lg hidden"><i class="fas fa-arrow-up"></i></button>
+                     <button id="btn-D" class="joy-btn joy-pad-lg hidden"><i class="fas fa-arrow-down"></i></button>
+                </div>
+                <div id="ctrl-tap" class="absolute inset-0 z-10 hidden" onclick="handleTapGame()"></div>
+            </div>
+        </section>
+    </main>
+
+    <nav id="n-bar" class="hidden nav-bar">
+        <button onclick="swP('chat', this)" class="nav-btn active"><i class="fas fa-comment-alt"></i><span>Chat</span></button>
+        <button onclick="swP('exam', this)" class="nav-btn"><i class="fas fa-book"></i><span>Cours</span></button>
+        <button onclick="swP('staff', this)" class="nav-btn"><i class="fas fa-users"></i><span>Staff</span></button>
+        <button onclick="swP('res', this)" class="nav-btn"><i class="fas fa-medal"></i><span>Notes</span></button>
+        <button onclick="swP('game', this)" class="nav-btn"><i class="fas fa-gamepad"></i><span>Jeux</span></button>
+        <button id="adm-b" onclick="swP('adm', this)" class="nav-btn hidden text-red-500"><i class="fas fa-lock"></i><span>Admin</span></button>
+    </nav>
+
+    <div id="mod-grp" class="fixed inset-0 z-[7000] bg-black/95 hidden flex flex-col justify-center p-8 backdrop-blur-md">
+        <div class="glass p-6 rounded-2xl border border-white/10 relative">
+             <button onclick="document.getElementById('mod-grp').classList.add('hidden')" class="absolute top-4 right-4 text-gray-500"><i class="fas fa-times"></i></button>
+            <h2 class="text-[#ccff00] font-black text-xl mb-4 italic uppercase">Nouveau Canal</h2>
+            <input id="new-g-n" placeholder="Nom" class="mb-3">
+            <input id="new-g-k" type="password" placeholder="Mot de passe (Optionnel)" class="mb-3">
+            <input id="new-g-s" placeholder="Phrase Secrète" class="mb-4">
+            <button onclick="confirmG()" class="w-full bg-[#ccff00] text-black py-3 rounded-xl font-black uppercase">Créer</button>
+        </div>
+    </div>
+    
+    <div id="log-s" class="fixed inset-0 z-[8000] bg-[#050505] flex flex-col justify-center items-center p-10">
+        <div class="w-20 h-20 rounded-full border-2 border-[#ccff00] flex items-center justify-center mb-6 shadow-[0_0_30px_#ccff00] bg-black/50">
+            <i class="fas fa-fingerprint text-3xl text-[#ccff00]"></i>
+        </div>
+        <h1 class="text-4xl font-black text-white mb-2 italic tracking-tighter">MAKE A TRY</h1>
+        <p class="text-[9px] text-[#ccff00] tracking-[8px] mb-12 uppercase font-bold">Omnipotence V35</p>
+        <p class="text-[8px] text-gray-600 uppercase mt-2">Secure P2P Mesh Network</p>
+        <input id="u-n" placeholder="PSEUDO" class="mb-4 mt-8 text-center !rounded-2xl tracking-widest font-black uppercase border-white/20 bg-[#111]" onkeydown="if(event.key==='Enter') boot()">
+        <button onclick="boot()" class="w-full py-4 bg-[#ccff00] text-black rounded-2xl font-black uppercase shadow-lg shadow-[#ccff00]/10">Entrer</button>
+        <button onclick="triggerAdminLogin()" class="mt-8 text-[9px] text-gray-600 uppercase font-bold hover:text-white"><i class="fas fa-key mr-1"></i> Admin</button>
+    </div>
+
+    <div id="go-screen">
+        <h2 id="go-msg" class="text-4xl font-black text-red-600 mb-2 uppercase italic glow-text text-center">PERDU</h2>
+        <p id="go-score" class="text-white font-bold mb-6 text-xl"></p>
+        <button onclick="initG(actGame)" class="bg-[#ccff00] text-black px-8 py-3 rounded-xl font-black mb-3">REJOUER</button>
+        <button onclick="exitG()" class="text-xs text-gray-500 font-bold uppercase">Quitter</button>
+    </div>
+</div>
+
+<script>
+    // --- CONNECTIVITÉ V35 (SECURE & ROBUST) ---
+    // Utilisation de serveurs relais plus fiables et diversifiés
+    const gunPeers = [
+        'https://gun-manhattan.herokuapp.com/gun', // Historique (souvent instable mais utile en fallback)
+        'https://peer.wallie.io/gun', // Relais communautaire stable
+        'https://gundb-relay.k8s.simonstruyf.be/gun' // Autre relais européen
+    ];
+    
+    // Init Gun avec options pour éviter les faux positifs de sécurité
+    // Rindexeddb est plus stable que localStorage pour les grosses données
+    const gun = Gun({ 
+        peers: gunPeers, 
+        localStorage: true,
+        radisk: true
+    });
+    
+    // Gestionnaire de statut de connexion
+    let isOnline = false;
+    const netDot = document.getElementById('net-stat');
+    const netTxt = document.getElementById('net-txt');
+    
+    // Surveillance Réseau
+    gun.on('hi', peer => {
+        isOnline = true;
+        netDot.className = "status-dot online";
+        netTxt.innerText = "CONNECTED";
+        netTxt.style.color = "#ccff00";
+        document.getElementById('sys-peer-id').innerText = "Active Peer Linked";
+    });
+    
+    gun.on('bye', peer => {
+        // Debounce simple pour éviter le scintillement
+        setTimeout(() => {
+            // Check si on a d'autres pairs actifs (simplifié)
+            if(!isOnline) {
+                netDot.className = "status-dot offline";
+                netTxt.innerText = "OFFLINE";
+                netTxt.style.color = "red";
+            }
+        }, 3000);
+    });
+
+    // Namespace Unique pour éviter les conflits
+    const APP_SCOPE = 'mat_v35_secure_node';
+    const db = { 
+        chat: gun.get(APP_SCOPE).get('chat'), 
+        grp: gun.get(APP_SCOPE).get('grp'), 
+        pdf: gun.get(APP_SCOPE).get('pdf'), 
+        usr: gun.get(APP_SCOPE).get('usr'), 
+        sys: gun.get(APP_SCOPE).get('sys'), 
+        arc: gun.get(APP_SCOPE).get('arc'),
+        stf: gun.get(APP_SCOPE).get('stf'), 
+        res: gun.get(APP_SCOPE).get('res'),
+        exm: gun.get(APP_SCOPE).get('exm'), 
+        reg: gun.get(APP_SCOPE).get('reg')
+    };
+    
+    let user = JSON.parse(localStorage.getItem('mat_v35_u')) || { n:"", av:"https://api.dicebear.com/7.x/bottts/svg?seed="+Math.random(), isAdmin: false };
+    let activeG = "Général", actGame="", score=0, loop, isGameRunning = false;
+    let groupData = {}, knownUsers = {}, allExams = {}, myRegs = {};
+    let lbData = { race:[], run:[], flap:[], stack:[], snake:[], breaker:[], space:[], quiz:[] };
+
+    // Canvas
+    const logoCan = document.getElementById('logo-canvas'), logoCtx = logoCan.getContext('2d');
+    const gCvs = document.getElementById('main-game-canvas'), gCtx = gCvs.getContext('2d');
+
+    // --- STARTUP ---
+    window.onload = () => { 
+        drawLogo();
+        if(user.n) { setupUI(); sync(); }
+        setupControls();
+        
+        // Anti-Warning : Vérification protocole
+        if(location.protocol === 'file:') {
+            alert("ATTENTION: Lancer ce fichier en local bloque la synchronisation. Hébergez-le sur un serveur HTTPS (GitHub Pages, Netlify) pour que tout fonctionne.");
+        }
+    };
+
+    function drawLogo() {
+        logoCan.width = 200; logoCan.height = 40;
+        function anim() {
+            logoCtx.clearRect(0,0,200,40);
+            logoCtx.font = "900 16px 'Outfit'"; logoCtx.fillStyle = "#fff"; logoCtx.fillText("MAKE A TRY", 0, 15);
+            logoCtx.font = "700 8px 'Outfit'"; logoCtx.fillStyle = "#ccff00"; logoCtx.fillText("OMNIPOTENCE V35", 0, 26);
+            if(Math.random()>0.95) { logoCtx.fillStyle=`rgba(204,255,0,${Math.random()})`; logoCtx.fillRect(Math.random()*100, Math.random()*30, 50, 2); }
+            requestAnimationFrame(anim);
+        } anim();
+    }
+
+    function boot() {
+        let n = document.getElementById('u-n').value.trim();
+        if(!n) return;
+        user.n = n; localStorage.setItem('mat_v35_u', JSON.stringify(user));
+        // Force update user presence
+        db.usr.get(user.n).put({n:user.n, av:user.av, lastSeen: Date.now()});
+        setupUI(); sync();
+    }
+
+    function setupUI() {
+        document.getElementById('log-s').classList.add('hidden');
+        document.getElementById('h-username').innerText = user.n;
+        document.getElementById('my-av').src = user.av;
+        document.getElementById('h-bar').classList.remove('hidden');
+        document.getElementById('n-bar').classList.remove('hidden');
+        if(user.isAdmin) {
+             document.getElementById('adm-b').classList.remove('hidden');
+             setTimeout(refreshAdminExamSelect, 2000);
+        }
+    }
+    
+    function forceSync() {
+        window.location.reload();
+    }
+
+    // --- UTILS APPUI LONG ---
+    function addLongPress(el, fn) {
+        let timer;
+        const start = (e) => { 
+            timer = setTimeout(() => { 
+                if(navigator.vibrate) navigator.vibrate(50); 
+                fn(); 
+            }, 800); 
+        };
+        const end = () => clearTimeout(timer);
+        el.addEventListener('touchstart', start, {passive:true});
+        el.addEventListener('touchend', end);
+        el.addEventListener('mousedown', start);
+        el.addEventListener('mouseup', end);
+        el.addEventListener('touchmove', end);
+    }
+
+    // --- SYNC DATA (THE CORE INTERCONNECTION) ---
+    function sync() {
+        // Users
+        db.usr.map().on(u => { if(u && u.n) { knownUsers[u.n] = u.av; if(user.isAdmin) refreshAdmUserList(); refreshRanking(); } });
+        
+        // Groupes
+        db.grp.map().on(d => { if(d && d.n){ groupData[d.n]={k:d.k,s:d.s}; if(!document.getElementById('btn-grp-'+d.n.replace(/\s/g,''))){ let b=document.createElement('button'); b.id='btn-grp-'+d.n.replace(/\s/g,''); b.onclick=()=>attemptJoinG(d.n); b.className="h-8 px-4 glass rounded-lg text-[10px] font-bold uppercase whitespace-nowrap text-gray-400 flex items-center gap-2 fade-in-el"; b.innerHTML=`<span>${d.n}</span>${d.k?'<i class="fas fa-lock text-[8px] text-red-400"></i>':''}`; document.getElementById('grps-list').appendChild(b); } } });
+        swG("Général"); 
+
+        // STAFF
+        db.stf.map().on((d, id) => {
+            if(d === null) { document.getElementById('stf-'+id)?.remove(); return; }
+            if(!d || !d.n) return;
+            let el = document.getElementById('stf-'+id);
+            let h = `<div class="relative w-full h-32 overflow-hidden bg-gray-800"><img src="${d.i}" class="w-full h-full object-cover"></div><div class="p-3 text-center relative"><p class="font-black text-xs uppercase text-white leading-tight">${d.n}</p><p class="text-[9px] text-[#ccff00] font-bold uppercase tracking-wider mt-1">${d.f}</p></div>`;
+            if(el) el.innerHTML = h; else { 
+                let dDiv = document.createElement('div'); dDiv.id='stf-'+id; dDiv.className="staff-card glass rounded-xl overflow-hidden bg-[#111] fade-in-el"; dDiv.innerHTML=h; 
+                document.getElementById('staff-list').appendChild(dDiv); 
+                if(user.isAdmin) addLongPress(dDiv, () => { if(confirm("ADMIN: Supprimer ce membre du Staff ?")) db.stf.get(id).put(null); });
+            }
+        });
+
+        // DOCS
+        db.pdf.map().on((d, id) => {
+            if(d === null) { document.getElementById('doc-'+id)?.remove(); return; }
+            if(!d || document.getElementById('doc-'+id)) return;
+            let i = d.t==='link' ? (d.l.includes('youtu')?'fa-youtube':'fa-link') : 'fa-file-pdf';
+            let c = i==='fa-youtube'?'text-red-500':'text-[#ccff00]';
+            let a = d.t==='link' ? `window.open('${d.l}')` : `openZoom('${d.l}')`;
+            let div = document.createElement('div'); div.id='doc-'+id;
+            div.className = "glass p-3 rounded-xl flex items-center justify-between fade-in-el";
+            div.innerHTML = `<div class="flex items-center gap-3"><i class="fab ${i} ${c} text-lg"></i><span class="text-[9px] font-bold uppercase">${d.n}</span></div><button onclick="${a}" class="bg-white/10 w-6 h-6 rounded flex items-center justify-center"><i class="fas fa-chevron-right text-[8px]"></i></button>`;
+            document.getElementById('pdf-list').appendChild(div);
+            if(user.isAdmin) addLongPress(div, () => { if(confirm("ADMIN: Supprimer ce document/lien ?")) db.pdf.get(id).put(null); });
+        });
+
+        // NOTES
+        db.res.map().on((d, id) => { if(d) refreshRanking(); });
+        
+        // EXAMENS
+        db.exm.map().on((d, id) => { if(!d) return; allExams[id] = d; renderExams(); if(user.isAdmin) refreshAdminExamSelect(); });
+        
+        Object.keys(allExams).forEach(eid => { db.reg.get(eid).get(user.n).on(d => { if(d) { myRegs[eid] = true; renderExams(); } }); });
+
+        // LEADERBOARDS
+        ['race','run','flap','stack','snake','breaker','space','quiz'].forEach(g => {
+            db.arc.get(g).map().on((s, n) => {
+                if(s !== null && n) {
+                    let idx = lbData[g].findIndex(e => e.n===n);
+                    if(idx !== -1) lbData[g][idx].s = s; else lbData[g].push({n:n, s:s});
+                    lbData[g].sort((a,b) => b.s - a.s);
+                    let h = ""; 
+                    lbData[g].slice(0,5).forEach(e => h+=`<div class="flex justify-between border-b border-white/5 py-1 fade-in-el"><span class="text-white/70">${e.n}</span><span class="text-[#ccff00]">${e.s}</span></div>`);
+                    document.getElementById('ld-'+g).innerHTML = h;
+                }
+            });
+        });
+    }
+
+    // --- PROFIL FUNCTIONS ---
+    function openProfil() { 
+        document.getElementById('mod-prof').classList.remove('hidden'); 
+        document.getElementById('edit-name').value = user.n; 
+        document.getElementById('prof-img-preview').src = user.av; 
+        
+        let btn = document.getElementById('btn-toggle-role');
+        if(user.isAdmin) {
+            btn.innerText = "Passer en mode Lambda";
+            btn.className = "w-full py-3 rounded-xl font-bold uppercase text-[10px] border border-red-500/30 text-red-400 hover:bg-red-500/10";
+        } else {
+            btn.innerText = "Passer en mode Admin";
+            btn.className = "w-full py-3 rounded-xl font-bold uppercase text-[10px] border border-white/20 hover:bg-white/10 text-gray-400";
+        }
+    }
+
+    function toggleRole() {
+        if(user.isAdmin) {
+            if(confirm("Revenir au mode utilisateur normal ?")) {
+                user.isAdmin = false;
+                localStorage.setItem('mat_v35_u', JSON.stringify(user));
+                location.reload();
+            }
+        } else {
+            document.getElementById('mod-prof').classList.add('hidden');
+            triggerAdminLogin();
+        }
+    }
+    
+    function previewAv(input) { 
+        if(input.files[0]) {
+            let r = new FileReader(); r.readAsDataURL(input.files[0]);
+            r.onload = e => { 
+                let i = new Image(); i.src = e.target.result;
+                i.onload = () => {
+                    let c = document.createElement('canvas'); let s = 150/i.width; 
+                    c.width=150; c.height=i.height*s; c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+                    document.getElementById('prof-img-preview').src = c.toDataURL('image/jpeg',0.7);
+                }
+            }
+        }
+    }
+
+    function saveProfil() {
+        let newN = document.getElementById('edit-name').value.trim();
+        let newAv = document.getElementById('prof-img-preview').src;
+        if(newN) {
+            user.n = newN; user.av = newAv;
+            localStorage.setItem('mat_v35_u', JSON.stringify(user));
+            db.usr.get(user.n).put({n:user.n, av:user.av});
+            document.getElementById('mod-prof').classList.add('hidden');
+            setupUI(); alert("Profil mis à jour !"); location.reload();
+        }
+    }
+
+    // --- EXAM LOGIC ---
+    let currentExamIdForReg = null;
+    function renderExams() {
+        const myC = document.getElementById('my-exams-list'); const avC = document.getElementById('avail-exams-list');
+        myC.innerHTML = ""; avC.innerHTML = ""; let hasP = false, hasA = false;
+        Object.keys(allExams).sort((a,b) => b.created - a.created).forEach(id => {
+            let ex = allExams[id]; let isP = myRegs[id];
+            let card = document.createElement('div'); 
+            card.className = "glass p-4 rounded-xl flex justify-between items-center " + (isP ? "border-l-4 border-[#ccff00] bg-white/5" : "");
+            let h = `<div><h3 class="font-black text-sm text-white">${ex.title}</h3><p class="text-[10px] text-[#ccff00] uppercase font-bold">${ex.subject}</p><p class="text-[9px] text-gray-400 italic">${ex.date}</p></div>`;
+            if(isP) { h+=`<div class="bg-[#ccff00] text-black text-[8px] font-black px-2 py-1 rounded">INSCRIT</div>`; card.innerHTML=h; myC.appendChild(card); hasP=true; } else { h+=`<button onclick="openExamReg('${id}', '${ex.title}')" class="bg-white/10 hover:bg-[#ccff00] hover:text-black border border-white/20 px-3 py-2 rounded-lg text-[9px] font-black">S'INSCRIRE</button>`; card.innerHTML=h; avC.appendChild(card); hasA=true; }
+        });
+        document.getElementById('section-my-exams').style.display = hasP ? 'block' : 'none';
+        if(!hasA && !hasP) avC.innerHTML = `<p class="text-[9px] text-gray-600 italic">Aucune session programmée.</p>`;
+    }
+    function openExamReg(id, title) { currentExamIdForReg = id; document.getElementById('reg-exam-title').innerText = "Session : " + title; document.getElementById('mod-exam-reg').classList.remove('hidden'); }
+    function closeExamReg() { document.getElementById('mod-exam-reg').classList.add('hidden'); document.getElementById('reg-nom').value = ""; document.getElementById('reg-prenom').value = ""; document.getElementById('reg-mat').value = ""; document.getElementById('reg-obj').value = ""; }
+    function confirmExamRegistration() {
+        if(!currentExamIdForReg) return;
+        const nom = document.getElementById('reg-nom').value.trim();
+        const prenom = document.getElementById('reg-prenom').value.trim();
+        const obj = document.getElementById('reg-obj').value.trim();
+        const mat = document.getElementById('reg-mat').value.trim();
+        if(!nom || !prenom || !obj) { alert("Merci de remplir tous les champs obligatoires et la motivation."); return; }
+        const data = { nom: nom, prenom: prenom, matricule: mat, objectifs: obj, date_inscription: Date.now(), user_id: user.n };
+        db.reg.get(currentExamIdForReg).get(user.n).put(data);
+        alert("Dossier envoyé à l'administration avec succès !");
+        myRegs[currentExamIdForReg] = true; renderExams(); closeExamReg();
+    }
+
+    // --- ADMIN LOGIC ---
+    function changeAdminPwd() {
+        let p = document.getElementById('ad-new-pwd').value;
+        if(!p || p.length < 4) return alert("Le mot de passe doit faire au moins 4 caractères.");
+        if(confirm("Confirmer le changement du mot de passe Administrateur ?")) {
+            db.sys.get('adm_pwd').put(p);
+            alert("Mot de passe mis à jour avec succès.");
+            document.getElementById('ad-new-pwd').value = "";
+        }
+    }
+
+    function createExam() { let t=document.getElementById('ad-exm-t').value, s=document.getElementById('ad-exm-s').value, d=document.getElementById('ad-exm-d').value; if(!t||!s||!d)return; let id = 'exm_'+Date.now(); db.exm.get(id).put({ title:t, subject:s, date:d, created: Date.now() }); alert("Session créée !"); refreshAdminExamSelect(); }
+    function refreshAdminExamSelect() { let s = document.getElementById('ad-reg-select'); s.innerHTML = '<option value="">Choisir une session...</option>'; Object.keys(allExams).forEach(id => { let opt = document.createElement('option'); opt.value = id; opt.innerText = allExams[id].title; s.appendChild(opt); }); }
+    
+    function loadExamRegistrations() {
+        let eid = document.getElementById('ad-reg-select').value; let list = document.getElementById('ad-reg-list'); list.innerHTML = ""; if(!eid) return;
+        db.reg.get(eid).map().on((data, userId) => {
+            if(data && data.nom) {
+                let existing = document.getElementById('reg-row-'+userId);
+                if(existing) existing.remove();
+                let d = document.createElement('div'); 
+                d.id = 'reg-row-'+userId;
+                d.className = "dossier-row glass p-3 rounded-lg flex justify-between items-center border border-white/10 mb-2 fade-in-el"; 
+                d.innerHTML = `<div><p class="font-bold text-[10px] text-white uppercase">${data.nom} ${data.prenom}</p><p class="text-[8px] text-gray-500">${userId}</p></div><i class="fas fa-chevron-right text-[#ccff00]"></i>`; 
+                d.onclick = () => showDossierDetail(data, userId); 
+                list.appendChild(d);
+            }
+        });
+    }
+
+    function showDossierDetail(data, userId) { document.getElementById('view-d-name').innerText = data.nom + " " + data.prenom; document.getElementById('view-d-mat').innerText = data.matricule || "Non renseigné"; document.getElementById('view-d-obj').innerText = data.objectifs; document.getElementById('view-d-user').innerText = userId; document.getElementById('mod-dossier-view').classList.remove('hidden'); }
+    
+    function addStaff() {
+        let n=document.getElementById('ad-stf-n').value, f=document.getElementById('ad-stf-f').value, file=document.getElementById('ad-stf-i').files[0];
+        if(n && f && file) {
+            const r=new FileReader(); r.readAsDataURL(file);
+            r.onload=e=>{
+                let i = new Image(); i.src = e.target.result;
+                i.onload = () => { 
+                    let c = document.createElement('canvas'); let scale = 250/i.width; 
+                    c.width = 250; c.height = i.height * scale; 
+                    c.getContext('2d').drawImage(i,0,0,c.width,c.height); 
+                    db.stf.set({n:n, f:f, i:c.toDataURL('image/jpeg', 0.8)}); 
+                    alert("Staff Ajouté !"); 
+                }
+            }
+        }
+    }
+
+    function publishNote() { 
+        let u=document.getElementById('ad-note-user').value, s=document.getElementById('ad-note-matiere').value, v=document.getElementById('ad-note-val').value; 
+        if(u && s && v) { 
+            db.res.set({u:u, s:s, n:v}); 
+            alert("Note publiée"); 
+        } 
+    }
+    
+    function refreshAdmUserList() { let sel = document.getElementById('ad-note-user'); sel.innerHTML = '<option value="">Choisir...</option>'; Object.keys(knownUsers).forEach(k => { let o=document.createElement('option'); o.value=k; o.innerText=k; sel.appendChild(o); }); }
+    
+    function refreshRanking() {
+        let allGrades = [];
+        db.res.map().once((d) => {
+            if(d) allGrades.push(d);
+        });
+        setTimeout(() => {
+            let stats = {}; 
+            allGrades.forEach(g => { 
+                if(!stats[g.u]) stats[g.u] = {tot:0, cnt:0}; 
+                stats[g.u].tot += parseFloat(g.n); 
+                stats[g.u].cnt++; 
+            });
+            let arr = Object.keys(stats).map(u => ({n:u, avg: (stats[u].tot/stats[u].cnt).toFixed(2)})).sort((a,b)=>b.avg-a.avg);
+            let div = document.getElementById('ranking-list'); div.innerHTML = "";
+            arr.forEach((s, i) => { let is1 = i===0; div.innerHTML += `<div class="${is1?'rank-1 p-4 rounded-xl mb-4':'glass p-3 rounded-lg mb-2'} flex justify-between items-center fade-in-el"><div class="flex items-center gap-3"><span class="${is1?'text-[#ccff00] text-lg':'text-gray-500'} font-black italic">#${i+1}</span><img src="${knownUsers[s.n]||'https://api.dicebear.com/7.x/bottts/svg?seed='+s.n}" class="w-8 h-8 rounded-full bg-black border border-white/20"><span class="font-bold text-xs uppercase">${s.n}</span></div><span class="font-black text-xl ${is1?'text-[#ccff00]':'text-white'}">${s.avg}</span></div>`; });
+        }, 300);
+    }
+
+    // --- GAME ENGINE ---
+    let keys = {};
+    function setupControls() {
+        document.addEventListener('keydown', e => { keys[e.key] = true; }); document.addEventListener('keyup', e => { keys[e.key] = false; });
+        ['L','R','U','D'].forEach(d => { let b = document.getElementById('btn-'+d); b.addEventListener('touchstart', (e)=>{e.preventDefault(); keys['Arrow'+(d=='L'?'Left':(d=='R'?'Right':(d=='U'?'Up':'Down')))]=true; b.classList.add('active');}); b.addEventListener('touchend', (e)=>{e.preventDefault(); keys['Arrow'+(d=='L'?'Left':(d=='R'?'Right':(d=='U'?'Up':'Down')))]=false; b.classList.remove('active');}); });
+        document.getElementById('ctrl-tap').addEventListener('touchstart', (e)=>{ handleTapGame(); });
+    }
+    function initG(g) {
+        if(isGameRunning) clearInterval(loop);
+        isGameRunning = true;
+        actGame=g; score=0; 
+        document.getElementById('g-menu').classList.add('hidden'); document.getElementById('g-arena').classList.remove('hidden'); 
+        document.getElementById('go-screen').classList.remove('show'); document.getElementById('go-screen').style.display='none';
+        document.getElementById('quiz-container').classList.add('hidden'); document.getElementById('main-game-canvas').classList.remove('hidden'); 
+        document.getElementById('ctrl-pad').classList.remove('hidden'); document.getElementById('ctrl-tap').classList.add('hidden');
+        ['L','R','U','D'].forEach(k=>document.getElementById('btn-'+k).classList.add('hidden'));
+        document.getElementById('ctrl-pad').classList.remove('d-pad-grid'); 
+
+        if(g==='snake') { 
+            ['L','R','U','D'].forEach(k=>document.getElementById('btn-'+k).classList.remove('hidden')); 
+            document.getElementById('ctrl-pad').classList.add('d-pad-grid'); 
+            startSnake(); 
+        }
+        else if(g==='race' || g==='breaker' || g==='space') { ['L','R'].forEach(k=>document.getElementById('btn-'+k).classList.remove('hidden')); if(g==='race')startRace(); if(g==='breaker')startBreaker(); if(g==='space')startSpace(); }
+        else if(g==='run' || g==='flap' || g==='stack') { document.getElementById('ctrl-pad').classList.add('hidden'); document.getElementById('ctrl-tap').classList.remove('hidden'); if(g==='run')startRun(); if(g==='flap')startFlap(); if(g==='stack')startStack(); }
+        else if(g==='quiz') { document.getElementById('main-game-canvas').classList.add('hidden'); document.getElementById('ctrl-pad').classList.add('hidden'); document.getElementById('quiz-container').classList.remove('hidden'); startQuiz(); }
+        updateScore();
+    }
+
+    // GAMES LOGIC
+    let snk=[], snkDir='R', food={}; function startSnake(){ gCvs.width=300;gCvs.height=300;snk=[{x:10,y:10}];food={x:15,y:10};snkDir='R';loop=setInterval(()=>{if(!isGameRunning)return; gCtx.fillStyle="#000";gCtx.fillRect(0,0,300,300);if(keys['ArrowUp']&&snkDir!='D')snkDir='U';if(keys['ArrowDown']&&snkDir!='U')snkDir='D';if(keys['ArrowLeft']&&snkDir!='R')snkDir='L';if(keys['ArrowRight']&&snkDir!='L')snkDir='R';let h={x:snk[0].x,y:snk[0].y};if(snkDir=='U')h.y--;if(snkDir=='D')h.y++;if(snkDir=='L')h.x--;if(snkDir=='R')h.x++;if(h.x<0||h.x>19||h.y<0||h.y>19||snk.some(s=>s.x==h.x&&s.y==h.y))return endG("CRASH");snk.unshift(h);if(h.x==food.x&&h.y==food.y){score+=10;food={x:Math.floor(Math.random()*20),y:Math.floor(Math.random()*20)};updateScore();}else snk.pop();gCtx.fillStyle="#ccff00";snk.forEach(s=>gCtx.fillRect(s.x*15,s.y*15,14,14));gCtx.fillStyle="red";gCtx.fillRect(food.x*15,food.y*15,14,14);},100);}
+    let runP={y:250,dy:0},runObs=[]; function startRun(){gCvs.width=300;gCvs.height=300;runP={y:250,dy:0};runObs=[];loop=setInterval(()=>{if(!isGameRunning)return; gCtx.clearRect(0,0,300,300);runP.dy+=0.6;runP.y+=runP.dy;if(runP.y>250){runP.y=250;runP.dy=0;}if(Math.random()<0.02)runObs.push({x:300,w:20,h:20});runObs.forEach((o,i)=>{o.x-=(5+score*0.01);gCtx.fillStyle="red";gCtx.fillRect(o.x,270-o.h,o.w,o.h);if(o.x+o.w>50&&o.x<80&&runP.y+30>270-o.h)endG("HIT");if(o.x<-20){runObs.splice(i,1);score++;updateScore();}});gCtx.fillStyle="#00ffff";gCtx.fillRect(50,runP.y,30,30);gCtx.fillStyle="#fff";gCtx.fillRect(0,280,300,2);},16);} function handleTapGame(){if(actGame==='run'&&runP.y==250)runP.dy=-12;if(actGame==='flap')bird.v=-5;if(actGame==='stack')placeStack();}
+    let bird={y:150,v:0},pipes=[];function startFlap(){gCvs.width=300;gCvs.height=400;bird={y:150,v:0};pipes=[];loop=setInterval(()=>{if(!isGameRunning)return; gCtx.clearRect(0,0,300,400);bird.v+=0.25;bird.y+=bird.v;if(score%100==0)pipes.push({x:300,y:Math.random()*200+50});pipes.forEach((p,i)=>{p.x-=2;gCtx.fillStyle="#333";gCtx.fillRect(p.x,0,40,p.y);gCtx.fillRect(p.x,p.y+120,40,400);if(p.x+40<50&&!p.passed){p.passed=true;score++;updateScore();}if(50+20>p.x&&50<p.x+40&&(bird.y<p.y||bird.y+20>p.y+120))endG("BAM");});gCtx.fillStyle="#ccff00";gCtx.fillRect(50,bird.y,20,20);if(bird.y>400||bird.y<0)endG("CHUTE");},16);}
+    let stack=[],curr={x:0,w:100,d:1},stkSpd=2;function startStack(){gCvs.width=300;gCvs.height=400;stack=[{x:100,w:100,y:380}];curr={x:0,w:100,d:1,y:360};stkSpd=2;loop=setInterval(()=>{if(!isGameRunning)return; gCtx.clearRect(0,0,300,400);curr.x+=stkSpd*curr.d;if(curr.x+curr.w>300||curr.x<0)curr.d*=-1;gCtx.fillStyle="#8b5cf6";gCtx.fillRect(curr.x,curr.y,curr.w,20);gCtx.fillStyle="#555";stack.forEach(b=>gCtx.fillRect(b.x,b.y,b.w,20));},16);} function placeStack(){let prev=stack[stack.length-1],diff=curr.x-prev.x;if(Math.abs(diff)>curr.w)return endG("RATÉ");curr.w-=Math.abs(diff);curr.x=diff>0?curr.x:prev.x;stack.push({x:curr.x,w:curr.w,y:curr.y});score++;updateScore();curr.y-=20;curr.x=0;stkSpd+=0.2;if(stack.length>10){stack.shift();stack.forEach(b=>b.y+=20);curr.y+=20;}}
+    let ship={x:140},bullets=[],enemies=[];function startSpace(){gCvs.width=300;gCvs.height=400;ship={x:140};bullets=[];enemies=[];loop=setInterval(()=>{if(!isGameRunning)return; gCtx.clearRect(0,0,300,400);if(keys['ArrowLeft'])ship.x-=4;if(keys['ArrowRight'])ship.x+=4;if(Math.random()<0.05)enemies.push({x:Math.random()*280,y:-20});if(Math.random()<0.1)bullets.push({x:ship.x+10,y:380});bullets.forEach((b,bi)=>{b.y-=5;gCtx.fillStyle="#ccff00";gCtx.fillRect(b.x,b.y,2,5);enemies.forEach((e,ei)=>{if(b.x>e.x&&b.x<e.x+20&&b.y<e.y+20){enemies.splice(ei,1);bullets.splice(bi,1);score+=10;updateScore();}});});enemies.forEach(e=>{e.y+=2;gCtx.fillStyle="red";gCtx.fillRect(e.x,e.y,20,20);if(e.y>380&&e.x<ship.x+20&&e.x+20>ship.x)endG("BOOM");});gCtx.fillStyle="orange";gCtx.beginPath();gCtx.moveTo(ship.x+10,380);gCtx.lineTo(ship.x,400);gCtx.lineTo(ship.x+20,400);gCtx.fill();},20);}
+    let car={x:130},rObs=[];function startRace(){gCvs.width=300;gCvs.height=400;car={x:130};rObs=[];loop=setInterval(()=>{if(!isGameRunning)return; gCtx.fillStyle="#111";gCtx.fillRect(0,0,300,400);if(keys['ArrowLeft'])car.x-=5;if(keys['ArrowRight'])car.x+=5;car.x=Math.max(0,Math.min(270,car.x));if(Math.random()<0.03)rObs.push({x:Math.random()*270,y:-50});rObs.forEach((o,i)=>{o.y+=(5+score*0.05);gCtx.fillStyle="#555";gCtx.fillRect(o.x,o.y,30,30);if(o.y>400){rObs.splice(i,1);score++;updateScore();}});gCtx.fillStyle="red";gCtx.fillRect(car.x,350,30,40);},16);}
+    let ball={x:150,y:200,dx:3,dy:-3},pad={x:125};function startBreaker(){gCvs.width=300;gCvs.height=400;ball={x:150,y:200,dx:3,dy:-3};pad={x:125};let brks=[];for(let c=0;c<5;c++)for(let r=0;r<4;r++)brks.push({x:c*55+15,y:r*25+30,s:1});loop=setInterval(()=>{if(!isGameRunning)return; gCtx.clearRect(0,0,300,400);if(keys['ArrowLeft'])pad.x-=6;if(keys['ArrowRight'])pad.x+=6;ball.x+=ball.dx;ball.y+=ball.dy;if(ball.x<0||ball.x>300)ball.dx*=-1;if(ball.y<0)ball.dy*=-1;if(ball.y>380&&ball.x>pad.x&&ball.x<pad.x+60)ball.dy*=-1;if(ball.y>400)endG("PERDU");brks.forEach(b=>{if(b.s){gCtx.fillStyle="#ff00ff";gCtx.fillRect(b.x,b.y,50,20);if(ball.x>b.x&&ball.x<b.x+50&&ball.y>b.y&&ball.y<b.y+20){ball.dy*=-1;b.s=0;score+=10;updateScore();}}});gCtx.fillStyle="#fff";gCtx.fillRect(pad.x,390,60,5);gCtx.beginPath();gCtx.arc(ball.x,ball.y,4,0,Math.PI*2);gCtx.fill();},16);}
+    const qData=[{q:"2+2?",o:["3","4","5","6"],a:1},{q:"Capitale France?",o:["Lyon","Paris","Marseille","Lille"],a:1},{q:"Symbole Or?",o:["Au","Ag","Fe","Cu"],a:0},{q:"3x7?",o:["20","22","21","18"],a:2},{q:"Eau?",o:["H2O","CO2","O2","HO"],a:0}];function startQuiz(){nextQ();}function nextQ(){let q=qData[Math.floor(Math.random()*qData.length)];document.getElementById('q-txt').innerText=q.q;let d=document.getElementById('q-opts');d.innerHTML="";q.o.forEach((opt,i)=>{let b=document.createElement('button');b.className="glass p-4 rounded-xl font-bold hover:bg-[#ccff00] hover:text-black";b.innerText=opt;b.onclick=()=>{if(i==q.a){score+=5;updateScore();nextQ();}else endG("FAUX");};d.appendChild(b);});}
+
+    // --- UTILS & SECURITY ---
+    function updateScore(){document.getElementById('main-score-disp').innerText=score;}
+    function endG(m){
+        isGameRunning = false; clearInterval(loop);
+        db.arc.get(actGame).get(user.n).once(v=>{
+            if(!v || score > v) {
+                db.arc.get(actGame).get(user.n).put(score); 
+            }
+        });
+        document.getElementById('go-screen').style.display='flex';
+        setTimeout(()=>document.getElementById('go-screen').classList.add('show'),50);
+        document.getElementById('go-msg').innerText=m;
+        document.getElementById('go-score').innerText="SCORE: "+score;
+    }
+    function exitG(){
+        isGameRunning = false; clearInterval(loop);
+        document.getElementById('g-arena').classList.add('hidden');
+        document.getElementById('g-menu').classList.remove('hidden');
+        document.getElementById('go-screen').classList.remove('show');
+        document.getElementById('go-screen').style.display='none';
+    }
+    
+    function triggerAdminLogin(){openSecurityModal('admin', (p)=>{db.sys.get('adm_pwd').once(r=>{if(p===(r||'kpek')){user.isAdmin=true;localStorage.setItem('mat_v35_u',JSON.stringify(user));setupUI();closeSecurity();location.reload();}else alert("Non");});});}
+    function openSecurityModal(ctx,cb,xtra){secCb=cb;secCtx=ctx;secXtra=xtra;document.getElementById('security-modal').classList.remove('hidden');document.getElementById('sec-form-std').classList.remove('hidden');document.getElementById('sec-form-rec').classList.add('hidden');document.getElementById('sec-input-pwd').value="";if(ctx==='group'){document.getElementById('sec-forgot-btn').classList.remove('hidden');document.getElementById('sec-desc').innerText="Code Accès";}else{document.getElementById('sec-forgot-btn').classList.add('hidden');}}
+    function closeSecurity(){document.getElementById('security-modal').classList.add('hidden');}
+    function submitSecurity(){if(secCb)secCb(document.getElementById('sec-input-pwd').value);}
+    function switchSecMode(m){if(m==='recover'){document.getElementById('sec-form-std').classList.add('hidden');document.getElementById('sec-form-rec').classList.remove('hidden');}else{document.getElementById('sec-form-std').classList.remove('hidden');document.getElementById('sec-form-rec').classList.add('hidden');}}
+    function submitRecovery(){if(secCtx==='group'&&secXtra){let s=document.getElementById('sec-input-secret').value,np=document.getElementById('sec-input-new-pwd').value;if(groupData[secXtra].s===s){db.grp.get(secXtra).put({n:secXtra,k:np,s:s});alert("MDP Changé");closeSecurity();}else alert("Phrase secrète incorrecte");}}
+    
+    function swP(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById('p-'+id).classList.add('active');if(btn)btn.classList.add('active');}
+    function openZoom(s){document.getElementById('lightbox-img').src=s;document.getElementById('lightbox').classList.remove('hidden');}
+    function closeZoom(){document.getElementById('lightbox').classList.add('hidden');}
+    
+    function sendImg(i){
+        if(i.files[0]){
+            let r=new FileReader(); r.readAsDataURL(i.files[0]);
+            r.onload=e=>{
+                let img=new Image(); img.src=e.target.result;
+                img.onload=()=>{
+                    let c=document.createElement('canvas');
+                    let s=350/img.width; 
+                    c.width=350; c.height=img.height*s;
+                    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+                    db.chat.get(activeG).set({u:user.n,m:c.toDataURL('image/jpeg',0.6),t:'img',d:Date.now()});
+                }
+            }
+        }
+    }
+    
+    function adminUploadDoc(){
+        let f=document.getElementById('ad-doc-file').files[0],t=document.getElementById('ad-doc-title').value;
+        if(f){
+            let r=new FileReader(); r.readAsDataURL(f);
+            r.onload=e=>{
+                db.pdf.set({n:t||"Doc",t:'file',l:r.result}); 
+                alert("Envoyé au réseau");
+            }
+        }
+    }
+    function adminAddLink(){
+        let u=document.getElementById('ad-link-url').value,t=document.getElementById('ad-link-title').value;
+        if(u){
+            db.pdf.set({n:t||"Lien",t:'link',l:u});
+            alert("Ajouté au réseau");
+        }
+    }
+    
+    function swG(n){
+        activeG=n;document.getElementById('current-chan-name').innerText="CANAL: "+n.toUpperCase();document.getElementById('chat-box').innerHTML="";
+        
+        db.chat.get(n).map().on((d,id)=>{
+            if(d===null) { document.getElementById('m-'+id)?.remove(); return; } 
+            if(d&&!document.getElementById('m-'+id)){
+                let m=document.createElement('div'); m.id='m-'+id; m.className=`flex flex-col mb-3 ${d.u===user.n?'items-end':'items-start'} fade-in-el`;
+                m.innerHTML=`<span class="text-[8px] text-gray-500 font-bold mb-1">${d.u}</span><div class="${d.u===user.n?'bg-[#ccff00]/10 border border-[#ccff00]/30':'glass'} px-3 py-2 rounded-xl text-[11px] max-w-[85%]">${d.t==='img'?`<img src="${d.m}" onclick="openZoom(this.src)" class="rounded-lg w-full">`:d.m}</div>`;
+                let box = document.getElementById('chat-box');
+                box.appendChild(m);
+                box.scrollTop = box.scrollHeight; 
+                
+                if(user.isAdmin) {
+                    addLongPress(m, () => { if(confirm("ADMIN: Supprimer ce message/média ?")) db.chat.get(activeG).get(id).put(null); });
+                }
+            }
+        });
+    }
+
+    function send(){let i=document.getElementById('chat-in');if(i.value){db.chat.get(activeG).set({u:user.n,m:i.value,t:'txt',d:Date.now()});i.value="";}}
+    function attemptJoinG(n){if(groupData[n].k)openSecurityModal('group',p=>{if(p===groupData[n].k){closeSecurity();swG(n);}else alert("Faux");},n);else swG(n);}
+    function openCreateGroup(){document.getElementById('mod-grp').classList.remove('hidden');}
+    function confirmG(){let n=document.getElementById('new-g-n').value,k=document.getElementById('new-g-k').value,s=document.getElementById('new-g-s').value;if(n){db.grp.get(n).put({n:n,k:k,s:s});document.getElementById('mod-grp').classList.add('hidden');}}
+    let mediaRecorder;function startRec(){navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{mediaRecorder=new MediaRecorder(s);mediaRecorder.start();let chunks=[];mediaRecorder.ondataavailable=e=>chunks.push(e.data);mediaRecorder.onstop=()=>{let r=new FileReader();r.readAsDataURL(new Blob(chunks));r.onloadend=()=>{db.chat.get(activeG).set({u:user.n,m:`<audio controls src="${r.result}"></audio>`,t:'aud',d:Date.now()});}}});}
+    function stopRec(){if(mediaRecorder)mediaRecorder.stop();}
+</script>
+</body>
+</html>
